@@ -18,19 +18,14 @@ Example:
 
 import argparse
 from pathlib import Path
-from typing import Any, cast
+from typing import cast
 
 import torch
 
 from scripts.decompose import make_loader
-from src.config import resolve_checkpoint
-from src.utils import get_device, load_model
-from src.vpd.nano import (
-    CITransformer,
-    Config,
-    clear_wrapper_masks,
-    install_components,
-)
+from src.utils import get_device
+from src.vpd.load import load_decomposition
+from src.vpd.nano import clear_wrapper_masks
 
 
 def parse_args() -> argparse.Namespace:
@@ -48,44 +43,19 @@ def main() -> None:
     args = parse_args()
     device = get_device("auto")
 
-    payload: dict[str, Any] = torch.load(
-        args.decomposition, map_location="cpu", weights_only=False
+    loaded = load_decomposition(
+        args.decomposition, args.checkpoint, device, args.config
     )
-    c_per_module: dict[str, int] = payload["C_per_module"]
-    ci_cfg: dict[str, Any] = payload["ci_cfg"]
-    seq_len = int(ci_cfg["seq_len"])
-
-    checkpoint_path, config_path = resolve_checkpoint(args.checkpoint, args.config)
-    model = load_model(checkpoint_path, config_path)
-    model.to(device)
-    model.eval()
-
-    wrappers = install_components(model, c_per_module)
-    for name, w in wrappers.items():
-        saved = payload["wrappers"][name]
-        w.V.data = saved["V"].to(device)
-        w.U.data = saved["U"].to(device)
-
-    d_in_per_module = {
-        name: int(payload["wrappers"][name]["W_target"].shape[1]) for name in wrappers
-    }
-    cfg = Config(
-        C_per_module=c_per_module,
-        seq_len=seq_len,
-        ci_d_model=int(ci_cfg["ci_d_model"]),
-        ci_n_blocks=int(ci_cfg["ci_n_blocks"]),
-        ci_n_heads=int(ci_cfg["ci_n_heads"]),
-        ci_mlp_hidden=int(ci_cfg["ci_mlp_hidden"]),
-        ci_rope_base=float(ci_cfg["ci_rope_base"]),
-        leaky_alpha=float(ci_cfg["leaky_alpha"]),
+    model, wrappers, ci_fn, cfg = (
+        loaded.model,
+        loaded.wrappers,
+        loaded.ci_fn,
+        loaded.cfg,
     )
-    ci_fn = CITransformer(d_in_per_module, c_per_module, cfg)
-    ci_fn.load_state_dict({k: v for k, v in payload["ci_fn"].items()})
-    ci_fn.to(device)
-    ci_fn.eval()
+    c_per_module = cfg.C_per_module
 
     loader = make_loader(
-        args.data_dir / "val.jsonl", args.batch_size, seq_len, args.seed
+        args.data_dir / "val.jsonl", args.batch_size, cfg.seq_len, args.seed
     )
     input_ids = next(loader).to(device)
 

@@ -72,6 +72,7 @@ math-llm/
 │   ├── trace_model.py         # Mechanistic interpretability analyses
 │   ├── decompose.py           # VPD parameter decomposition (weights → subcomponents)
 │   ├── inspect_decomposition.py # Report decomposition sparsity / fidelity
+│   ├── validate_decomposition.py # Causally validate subcomponents (carry / place-value)
 │   ├── benchmark.py           # Training throughput benchmark
 │   ├── benchmark_dataloader.py# Data loading benchmark
 │   └── compare_benchmarks.py  # Compare two benchmark runs
@@ -388,6 +389,27 @@ Key convergence signals (logged to the console, or W&B with `--wandb`): `loss/fa
 under sampled and adversarially-selected subcomponent masks) falling, and the
 per-module CI L0 (active subcomponents per token) dropping as the importance-
 minimality loss sparsifies the decomposition.
+
+#### Causal validation
+
+Because this model's algorithm is known, subcomponents can be validated *causally*
+rather than by storytelling. `scripts/validate_decomposition.py` splits problems into
+two classes, ranks every subcomponent by how much ablating it *alone* hurts one class
+versus the other, then ablates the top-K together and checks the targeted class breaks
+while a control class (and random-component ablations) survive:
+
+```bash
+python scripts/validate_decomposition.py \
+  --decomposition checkpoints/reversed-5digit/vpd/decomposition.pt \
+  --checkpoint checkpoints/reversed-5digit/
+```
+
+On the 5-digit reversed model this cleanly isolates **place-value routing**: a single
+layer-1 query-projection subcomponent, when ablated, selectively breaks ragged-length
+operands (e.g. `12345+6`) while sparing aligned-length ones — matching the predicted
+QK digit-alignment circuit. The **carry** computation, by contrast, comes out
+distributed (no single subcomponent selectively breaks carrying), an informative
+negative about what VPD separates at this scale.
 
 ## Model Details
 
