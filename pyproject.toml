@@ -12,6 +12,8 @@ dependencies = [
     "accelerate>=1.7.0",
     "colorlog>=6.9.0",
     "datasets>=3.6.0",
+    "matplotlib>=3.9.0",
+    "pillow>=10.0.0",
     "pydantic>=2.0",
     "pytorch-optimizer>=3.9.0",
     "pyyaml>=6.0",
@@ -43,6 +45,10 @@ math-llm-interactive = "scripts.interactive:main"
 [tool.setuptools.packages.find]
 include = ["src*", "scripts*"]
 
+[tool.ruff]
+# Vendored third-party VPD core (targets basedpyright); not linted/formatted here.
+extend-exclude = ["src/vpd/nano.py"]
+
 [tool.ruff.lint]
 extend-select = ["I"]
 
@@ -53,6 +59,7 @@ reportUnknownMemberType = false
 reportUnusedImport = false
 reportUnknownVariableType = false
 reportUnknownArgumentType = false
+exclude = ["src/vpd/nano.py"]
 
 [tool.pytest.ini_options]
 markers = [

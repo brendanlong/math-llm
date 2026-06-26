@@ -22,16 +22,19 @@ repos:
         entry: ruff check --fix
         language: system
         types: [python]
+        exclude: ^src/vpd/nano\.py$
       - id: ruff-format
         name: ruff-format
         entry: ruff format
         language: system
         types: [python]
+        exclude: ^src/vpd/nano\.py$
       - id: pyright
         name: pyright
         entry: pyright
         language: system
         types: [python]
+        exclude: ^src/vpd/nano\.py$
       - id: pytest
         name: pytest
         entry: pytest

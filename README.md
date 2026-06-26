@@ -24,6 +24,7 @@ Inside `<think>` the operands and intermediate results are digit-reversed (`99+1
 - **Optimizers**: AdamW, ADOPT, Muon
 - **Attention visualization**: Export attention weights for analysis with BertViz/Ecco
 - **Mechanistic interpretability**: Logit lens, attention patterns, and causal tracing via `scripts/trace_model.py`
+- **Parameter decomposition**: Decompose attention/MLP weights into sparse low-rank subcomponents with VPD via `scripts/decompose.py`
 
 ## Quick Start
 
@@ -69,6 +70,8 @@ math-llm/
 │   ├── interactive.py         # Interactive inference
 │   ├── visualize_attention.py # Attention visualization (BertViz)
 │   ├── trace_model.py         # Mechanistic interpretability analyses
+│   ├── decompose.py           # VPD parameter decomposition (weights → subcomponents)
+│   ├── inspect_decomposition.py # Report decomposition sparsity / fidelity
 │   ├── benchmark.py           # Training throughput benchmark
 │   ├── benchmark_dataloader.py# Data loading benchmark
 │   └── compare_benchmarks.py  # Compare two benchmark runs
@@ -85,7 +88,8 @@ math-llm/
 │   ├── optimizers.py          # Optimizer factory (AdamW/ADOPT/Muon)
 │   ├── activation_stats.py    # Activation statistics collection
 │   ├── types.py               # Shared type definitions
-│   └── utils.py               # Logging, device, and model loading helpers
+│   ├── utils.py               # Logging, device, and model loading helpers
+│   └── vpd/                   # Vendored VPD core (nano.py) for parameter decomposition
 ├── tests/                     # pytest test suite
 ├── data/                      # Generated datasets (gitignored)
 ├── checkpoints/               # Model checkpoints (gitignored)
@@ -346,6 +350,44 @@ python scripts/trace_model.py \
 ```
 
 This produces matplotlib heatmaps and a text summary showing how predictions evolve through layers, what each attention head attends to, and which (layer, position) activations are causally important.
+
+### Parameter Decomposition (VPD)
+
+Decompose a trained standard-transformer's weights into sparsely-used, low-rank
+**subcomponents** using adVersarial Parameter Decomposition (VPD), the parameter
+(not activation) decomposition method from
+[Goodfire's param-decomp](https://github.com/goodfire-ai/param-decomp). Each
+attention (q/k/v/out) and MLP `nn.Linear` weight is expressed as a sum of rank-1
+subcomponents that (a) sum back to the original weight, (b) only a few of which are
+needed per token, and (c) stay faithful even under adversarial ablation. Embeddings,
+the unembedding, and LayerNorms are left intact.
+
+The compact, single-file VPD core is vendored verbatim (MIT) at `src/vpd/nano.py`;
+`scripts/decompose.py` wires it to `ArithmeticModel`. This works best on a
+reversed-format (no-CoT) model, which computes the whole addition in its weights:
+
+```bash
+# Train a clean target: reversed-format, 2-operand, 5-digit addition (no CoT)
+python scripts/generate_data.py --num-examples 1000000 --max-digits 5 \
+  --max-operands 2 --reversed-format
+python scripts/train.py --config config/standard-small-rope-preln.yaml \
+  --output-dir checkpoints/reversed-5digit --num-epochs 12 --batch-size 512 --fp16
+
+# Decompose it (writes vpd/decomposition.pt with component basis + CI function)
+python scripts/decompose.py --checkpoint checkpoints/reversed-5digit/ \
+  --data-dir data --n-steps 10000
+
+# Inspect sparsity (mean active subcomponents per token) and reconstruction fidelity
+python scripts/inspect_decomposition.py \
+  --decomposition checkpoints/reversed-5digit/vpd/decomposition.pt \
+  --checkpoint checkpoints/reversed-5digit/ --data-dir data
+```
+
+Key convergence signals (logged to the console, or W&B with `--wandb`): `loss/faith`
+(weight reconstruction) → ~0, `loss/stoch` / `loss/ppgd` (behavioral reconstruction
+under sampled and adversarially-selected subcomponent masks) falling, and the
+per-module CI L0 (active subcomponents per token) dropping as the importance-
+minimality loss sparsifies the decomposition.
 
 ## Model Details
 

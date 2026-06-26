@@ -11,7 +11,7 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-06-02T22:32:15.587054913Z"
+exclude-newer = "2026-06-19T06:47:53.491444261Z"
 exclude-newer-span = "P7D"
 
 [[package]]
@@ -1595,6 +1595,8 @@ dependencies = [
     { name = "accelerate" },
     { name = "colorlog" },
     { name = "datasets" },
+    { name = "matplotlib" },
+    { name = "pillow" },
     { name = "pydantic" },
     { name = "pytorch-optimizer" },
     { name = "pyyaml" },
@@ -1622,6 +1624,8 @@ requires-dist = [
     { name = "accelerate", specifier = ">=1.7.0" },
     { name = "colorlog", specifier = ">=6.9.0" },
     { name = "datasets", specifier = ">=3.6.0" },
+    { name = "matplotlib", specifier = ">=3.9.0" },
+    { name = "pillow", specifier = ">=10.0.0" },
     { name = "pydantic", specifier = ">=2.0" },
     { name = "pytorch-optimizer", specifier = ">=3.9.0" },
     { name = "pyyaml", specifier = ">=6.0" },
